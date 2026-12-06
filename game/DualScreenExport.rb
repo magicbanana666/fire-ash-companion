@@ -326,6 +326,7 @@ module DualScreenExport
       "types"   => ([pkmn.type1, pkmn.type2].compact.uniq.map(&:to_s) rescue []),
       "icon"    => (GameData::Species.icon_filename_from_pokemon(pkmn) rescue nil),
       "evo"     => (evo_info(pkmn) rescue []),
+      "pid"     => (pkmn.personalID rescue nil),
       "everstone" => (pkmn.hasItem?(:EVERSTONE) rescue false)
     }
   end
@@ -350,6 +351,7 @@ module DualScreenExport
       case ptype
       when :Item
         h["param"] = (GameData::Item.get(param).name rescue param.to_s)
+        h["item_id"] = param.to_s
         h["item_icon"] = (GameData::Item.icon_filename(param) rescue nil)
         h["have"] = ($PokemonBag.pbHasItem?(param) rescue false)
       when :Move    then h["param"] = (GameData::Move.get(param).name rescue param.to_s)

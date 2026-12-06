@@ -328,6 +328,10 @@
   .evo .note { font-size: 12px; color: var(--warn); }
   .pk .evc { font-size: 11px; font-weight: 700; color: var(--accent2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pk .evc.ready { color: var(--good); }
+  .evo .evbtn { margin-top: 6px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; background: var(--good); color: #10261a; border-color: var(--good); font-weight: 800; }
+  .evo .evbtn img { width: 22px; height: 22px; image-rendering: pixelated; margin: -4px 0; }
+  .evo .evbtn.armed { background: var(--warn); border-color: var(--warn); color: #2a2000; }
+  .evo .evbtn:disabled { opacity: .6; }
 
   /* PC */
   nav button.pcb { color: #7cc7ff; }
@@ -801,7 +805,7 @@ function evoStatus(e, p) {
     return ['', lvl ? 'Level reached — the other condition is not met yet' : 'Condition not met yet'];
   }
   if (e.when === 'item') {
-    if (e.have === true) return [e.ready ? 'ready' : 'soon', e.ready ? 'You have it — use it to evolve' : 'You have it (other condition not met)'];
+    if (e.have === true) return [e.ready ? 'ready' : 'soon', e.ready ? 'In your bag' : 'In your bag (other condition not met yet)'];
     if (e.have === false) return ['', 'Not in your bag'];
     return [e.ready ? 'ready' : '', e.ready ? 'Ready' : ''];
   }
@@ -816,10 +820,27 @@ function evoBlock(p) {
     const [req] = evoReq(e), [cls, txt] = evoStatus(e, p);
     const lvl = e.when === 'levelup' && typeof e.param === 'number' && !e.min && !e.ready && p.level < e.param;
     const bar = lvl ? `<div class="lvbar"><i style="width:${Math.max(4, Math.round(p.level / e.param * 100))}%"></i></div>` : '';
+    const canUse = e.when === 'item' && e.have && e.ready && !p.everstone && p.pid != null && e.item_id;
+    const btn = canUse ? `<button class="btn primary small evbtn" data-evo-use="${p.pid}|${esc(e.item_id)}">${itemImg(e)}Use ${esc(e.param)}</button>` : '';
     return `<div class="ev ${p.everstone ? '' : cls}"><div class="icon${e.owned || spoilers ? '' : ' sil'}" style="background-image:url('${img(e.icon)}')"></div>
-      <div class="t"><b>→ ${esc(e.to)}</b><div class="req">${req}</div>${txt ? `<div class="st2">${txt}</div>` : ''}${bar}</div></div>`;
+      <div class="t"><b>→ ${esc(e.to)}</b><div class="req">${req}</div>${txt ? `<div class="st2">${txt}</div>` : ''}${bar}${btn}</div></div>`;
   }).join('') + '</div>';
 }
+// "Use <stone>" button: first tap arms it, second tap within 4 s sends the command
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-evo-use]');
+  if (!b || b.disabled) return;
+  ev.stopPropagation();
+  if (!b.classList.contains('armed')) {
+    b.classList.add('armed'); b._label = b.innerHTML; b.textContent = 'Tap again to evolve';
+    clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('armed'); b.innerHTML = b._label; }, 4000);
+    return;
+  }
+  clearTimeout(b._t);
+  const [pid, item] = b.dataset.evoUse.split('|');
+  send({ op: 'use_evo_item', pid: Number(pid), item });
+  b.disabled = true; b.classList.remove('armed'); b.textContent = 'Sent…';
+}, true);
 // One short line for the party card
 function evoShort(p) {
   const evo = p.evo || [];

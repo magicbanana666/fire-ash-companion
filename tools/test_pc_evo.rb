@@ -129,4 +129,47 @@ check "original close runs", scene.log.last == :close
 check "closed -> open:false right away", read_pc.include?('"open":false')
 10.times { Graphics.update }
 check "nothing written after close", read_pc.include?('"open":false')
+# ---- "Use <stone>" command from the companion ---------------------------------------
+class PokeBattle_Battle; def pbCommandPhase; end; def pbEndOfBattle; end; end
+class PokemonEncounters; def choose_wild_pokemon(*a); nil; end; end
+def pbGenerateWildPokemon(*a); nil; end
+module PluginManager; def self.runPlugins; end; end
+def pbSEPlay(*a); end
+class Pokemon
+  attr_accessor :personalID
+  def speciesName; @species.to_s.capitalize; end
+  def check_evolution_on_use_item(item); @species == :PIKACHU && item == :THUNDERSTONE && !hasItem?(:EVERSTONE) ? :RAICHU : nil; end
+end
+module GameData; class Item; def self.exists?(i); i == :THUNDERSTONE; end; end; end
+$used = []
+def pbUseItemOnPokemon(item, pk, scene)
+  scene.pbClearAnnotations; scene.pbHardRefresh   # no-ops on the stand-in scene
+  $used << [item, pk.personalID]; pk.species = pk.check_evolution_on_use_item(item); true
+end
+load File.join(GAME, "DualScreenCheats.rb")
+class Trainer; attr_accessor :party; end
+pika_party = Pokemon.new(:PIKACHU, 20); pika_party.personalID = 111
+pika_box = Pokemon.new(:PIKACHU, 30); pika_box.personalID = 222
+$Trainer.party = [pika_party]
+class Storage; def place(i, pk); @box[i] = pk; end; end
+$PokemonStorage = Storage.new; $PokemonStorage.place(5, pika_box)
+check "mon_info exports pid + item_id", DualScreenExport.mon_info(pika_party)["pid"] == 111 && DualScreenExport.evo_info(pika_party)[0]["item_id"] == "THUNDERSTONE"
+msg = DualScreenCheats.run({ "op" => "use_evo_item", "pid" => 222, "item" => "THUNDERSTONE" })
+check "evolves a Pokémon in a PC box", msg == "Evolved into Raichu!" && pika_box.species == :RAICHU && $used == [[:THUNDERSTONE, 222]]
+err = (DualScreenCheats.run({ "op" => "use_evo_item", "pid" => 999, "item" => "THUNDERSTONE" }) rescue $!.message)
+check "unknown pid refused", err == "Pokémon not found"
+pika_party.item = :EVERSTONE
+err = (DualScreenCheats.run({ "op" => "use_evo_item", "pid" => 111, "item" => "THUNDERSTONE" }) rescue $!.message)
+check "refused when it can't evolve (Everstone)", err.include?("can't evolve") && pika_party.species == :PIKACHU
+class Bag; def pbHasItem?(i); false; end; end
+err = (DualScreenCheats.run({ "op" => "use_evo_item", "pid" => 111, "item" => "THUNDERSTONE" }) rescue $!.message)
+check "refused without the stone", err == "No Thunder Stone in your bag"
+# waits while an event runs
+$game_system = Struct.new(:map_interpreter).new(Struct.new(:r) { def running?; r; end }.new(true))
+File.write(DualScreenCheats::CMD_FILE, '[{"op":"use_evo_item","pid":111,"item":"THUNDERSTONE"}]')
+DualScreenCheats.process_commands
+check "command kept while an event is running", File.exist?(DualScreenCheats::CMD_FILE)
+$game_system.map_interpreter.r = false
+DualScreenCheats.process_commands
+check "command processed once free", !File.exist?(DualScreenCheats::CMD_FILE) && File.read(DualScreenCheats::RESULT_FILE).include?("No Thunder Stone")
 puts "ALL OK"
