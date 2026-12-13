@@ -1,5 +1,7 @@
 # Fire Ash Companion
 
+> **Moved:** this companion is now part of [Essentials Companion](https://github.com/magicbanana666/essentials-companion), one app for Pokémon Fire Ash, Infinite Fusion and Uranium. New releases are published there.
+
 A second-screen companion for **Pokémon Fire Ash** (Pokémon Essentials v19.1) running in **JoiPlay** on Android dual-screen handhelds such as the **AYN Thor** — plus a 16:9 widescreen mode for the game itself.
 
 The game runs on the top screen; the companion app lives on the bottom screen and updates live while you play.
